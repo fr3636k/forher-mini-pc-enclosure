@@ -1,17 +1,17 @@
 # GitHub 使用說明
 
-公開儲存庫：[fr3636k/forher-mini-pc-enclosure](https://github.com/fr3636k/forher-mini-pc-enclosure)。
+- 公開儲存庫：[fr3636k/forher-mini-pc-enclosure](https://github.com/fr3636k/forher-mini-pc-enclosure)
+- 展示網站：<https://fr3636k.github.io/forher-mini-pc-enclosure/>
 
-## 原始碼與展示網址
+## 儲存庫與網站的關係
 
-- GitHub：提供原始碼、版本紀錄與下載。設定為 Public 後，任何人都能查看及複製原始碼。
-- 展示網站：https://fr3636k.github.io/forher-mini-pc-enclosure/
-- 推送到 `main` 後，GitHub Actions 會自動把 `dist/` 發布到 GitHub Pages，約一兩分鐘生效。
-- `package.json` 的 `private: true` 是避免誤發布到 npm，與 GitHub 儲存庫的 Public／Private 無關。
+- GitHub 存放原始碼與版本紀錄。儲存庫是 Public，任何人都能查看與複製原始碼。
+- 推送到 `main` 後，GitHub Actions 會自動檢查並把 `dist/` 發布到 GitHub Pages，約 1–2 分鐘生效。
+- `package.json` 的 `private: true` 是避免誤發布到 npm，與儲存庫 Public／Private 無關。
 
-## 目前電腦的更新流程
+## 更新流程
 
-在 `C:\Users\fr336\Documents\豐禾\超音波木盒` 開啟終端機。
+在 `C:\Users\fr336\Documents\豐禾\超音波木盒` 開啟終端機：
 
 ```powershell
 npm run check
@@ -22,23 +22,14 @@ git commit -m "feat(ui): 調整模型展示介面"
 git push github main
 ```
 
-目前公開 GitHub 遠端命名為 `github`，可用 `git remote -v` 查看。若之後重新 clone 儲存庫，新副本通常會將遠端命名為 `origin`，此時使用 `git push origin main`。
+推送後到儲存庫的 Actions 頁，確認「Deploy to GitHub Pages」成功，網站即更新。
 
-提交格式與範例見 README.md。推送後到 Actions 頁確認部署成功，展示網站即更新。
+遠端名稱是 `github`（可用 `git remote -v` 查看）。若之後重新 clone，遠端通常叫 `origin`，改用 `git push origin main`。
+
+提交訊息格式見 [README.md](README.md) 的「Git 提交規範」。
 
 ## 查看與分享
 
-公開後可以把儲存庫網址分享給需要看程式碼的人；老師只要看模型，分享展示網站網址即可。
+老師只要看模型，分享展示網站網址即可；需要看程式碼的人再給儲存庫網址。
 
-Public 不會讓陌生人直接修改你的 main 分支。他們可以查看、複製或提出 Pull Request；寫入權限仍由 GitHub 的儲存庫權限管理。
-
-## 本次提交訊息修正
-
-原先兩筆 `Update Site source` 已改成：
-
-```text
-feat(ui): 新增主機尺寸與容納空間對照
-refactor(ui): 移除出線位置選項
-```
-
-程式檔案樹不變，後續提交的內容與作者資訊保留。修正前的本機歷史已保存於 Git 備份 ref，細節記錄在 `.git/commit-message-backup.json`；此備份不會隨一般 `git push github main` 上傳。
+Public 不會讓別人直接修改 `main`。他們可以查看、複製或提出 Pull Request；寫入權限仍由儲存庫設定管理。
