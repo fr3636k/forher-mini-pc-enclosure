@@ -5,8 +5,8 @@
 ## 原始碼與展示網址
 
 - GitHub：提供原始碼、版本紀錄與下載。設定為 Public 後，任何人都能查看及複製原始碼。
-- 展示網站：https://forher-ultrasound-enclosure-3d.cloudybun6.chatgpt.site
-- 推送到 GitHub 不代表展示網站會自動更新；目前未設定 GitHub Actions 或 GitHub Pages 自動發布。
+- 展示網站：https://fr3636k.github.io/forher-mini-pc-enclosure/
+- 推送到 `main` 後，GitHub Actions 會自動把 `dist/` 發布到 GitHub Pages，約一兩分鐘生效。
 - `package.json` 的 `private: true` 是避免誤發布到 npm，與 GitHub 儲存庫的 Public／Private 無關。
 
 ## 目前電腦的更新流程
@@ -24,7 +24,7 @@ git push github main
 
 目前公開 GitHub 遠端命名為 `github`，可用 `git remote -v` 查看。若之後重新 clone 儲存庫，新副本通常會將遠端命名為 `origin`，此時使用 `git push origin main`。
 
-提交格式與範例見 README.md。若要更新展示網站，完成檢查後再請 Codex 將目前版本發布到既有 Sites 網址。
+提交格式與範例見 README.md。推送後到 Actions 頁確認部署成功，展示網站即更新。
 
 ## 查看與分享
 

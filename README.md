@@ -4,7 +4,7 @@
 
 目前版本：**V15.0（紙箱原型）**
 
-公開展示：[https://forher-ultrasound-enclosure-3d.cloudybun6.chatgpt.site](https://forher-ultrasound-enclosure-3d.cloudybun6.chatgpt.site)
+公開展示：[https://fr3636k.github.io/forher-mini-pc-enclosure/](https://fr3636k.github.io/forher-mini-pc-enclosure/)（GitHub Pages，推送到 `main` 後自動發布）
 
 公開原始碼：[fr3636k/forher-mini-pc-enclosure](https://github.com/fr3636k/forher-mini-pc-enclosure)
 
@@ -99,7 +99,7 @@ npm run check
 ```text
 超音波木盒/
 ├─ .openai/
-│  └─ hosting.json             Sites 專案識別與發布目錄
+│  └─ hosting.json             舊 Sites 設定（已不使用）
 ├─ dist/                       可直接部署的網站與主要原始碼
 │  ├─ assets/                  Logo 與品牌圖片
 │  ├─ models/                  GLB 模型檔案
@@ -221,16 +221,16 @@ Blender 中的修改不會自動回寫 `model.js`。目前網頁是以 JavaScrip
 入口檔案：dist/index.html
 ```
 
-修改本機檔案不會自動更新公開網站。建議流程如下：
+修改本機檔案不會自動更新公開網站，推送到 GitHub 才會。建議流程如下：
 
 1. 修改程式與相關文件。
 2. 執行 `npm run check`。
 3. 啟動本機預覽，測試桌面版與手機版。
 4. 確認模型、平面圖、尺寸文字及下載 GLB 一致。
-5. 更新既有的 Sites 專案，不要建立新的公開網址。
-6. 發布後開啟公開網址再次驗收。
+5. 提交並執行 `git push github main`；GitHub Actions（`.github/workflows/pages.yml`）會自動把 `dist/` 發布到 GitHub Pages。
+6. 在 GitHub 的 Actions 頁確認部署成功後，開啟公開網址再次驗收。
 
-`.openai/hosting.json` 記錄既有專案 ID 與 `dist` 發布目錄；`netlify.toml` 也將 `dist` 設為靜態發布來源。
+發布來源是 `dist/`；`.openai/hosting.json` 與 `netlify.toml` 為舊設定，已不使用。
 
 ## 版本摘要
 
