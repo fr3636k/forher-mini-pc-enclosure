@@ -1,241 +1,282 @@
 import * as THREE from "three";
 import { OrbitControls } from "./vendor/OrbitControls.js";
-import { buildProducts, buildCart } from "./model.js";
-import { buildSizeView } from "./size-view.js";
-import { buildPlanningView,buildExternalIO } from "./equipment-view.js";
+import { buildProducts, cardboard } from "./model.js";
+import { buildSite } from "./site-view.js";
 
+const MODEL_FILE = "forher-recorder-v15-cardboard.glb";
 const stage = document.getElementById("stage");
 try {
-  const renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    powerPreference: "low-power",
-  });
-  renderer.setPixelRatio(
-    Math.min(window.devicePixelRatio, window.innerWidth < 750 ? 1.25 : 1.5),
-  );
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 750 ? 1.25 : 1.5));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
-  renderer.domElement.setAttribute(
-    "aria-label",
-    "超音波機、單一主機木盒與 USB 讀卡機的 3D 模型",
-  );
+  renderer.toneMappingExposure = 1.1;
+  renderer.domElement.setAttribute("aria-label", "19 × 14 × 7 公分紙箱原型與小主機的 3D 模型");
   renderer.domElement.setAttribute("role", "img");
   stage.prepend(renderer.domElement);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#f1edf5");
   const camera = new THREE.PerspectiveCamera(34, 1, 1, 12000);
-  camera.position.set(750, 540, 860);
+  camera.position.set(330, 260, 380);
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, 80, 20);
+  controls.target.set(0, 35, 0);
   // Scrolling belongs to the page; explicit buttons control model zoom.
   controls.enableZoom = false;
   controls.touches.ONE = -1;
   controls.touches.TWO = -1;
-  renderer.domElement.style.touchAction = 'pan-y';
-  const touchUi=window.matchMedia('(pointer: coarse), (max-width: 750px)');
-  function setTouchMode(active=false){
-    controls.touches.ONE=active?THREE.TOUCH.ROTATE:-1;
-    controls.touches.TWO=active?THREE.TOUCH.DOLLY_PAN:-1;
-    renderer.domElement.style.touchAction=active?'none':'pan-y';
-    stage.classList.toggle('touch-interaction-active',active);
-    const button=document.getElementById('touch-mode');
-    button.setAttribute('aria-pressed',String(active));
-    button.textContent=active?'返回滑頁':'觸控旋轉';
-    document.getElementById('interaction-hint').textContent=active?'拖曳旋轉 · 點「返回滑頁」繼續閱讀':touchUi.matches?'上下滑頁 · 點「觸控旋轉」操作模型':'拖曳旋轉 · ＋／−縮放 · 滾輪捲頁';
+  renderer.domElement.style.touchAction = "pan-y";
+  const touchUi = window.matchMedia("(pointer: coarse), (max-width: 750px)");
+  function setTouchMode(active = false) {
+    controls.touches.ONE = active ? THREE.TOUCH.ROTATE : -1;
+    controls.touches.TWO = active ? THREE.TOUCH.DOLLY_PAN : -1;
+    renderer.domElement.style.touchAction = active ? "none" : "pan-y";
+    stage.classList.toggle("touch-interaction-active", active);
+    const button = document.getElementById("touch-mode");
+    button.setAttribute("aria-pressed", String(active));
+    button.textContent = active ? "返回滑頁" : "觸控旋轉";
+    document.getElementById("interaction-hint").textContent = active
+      ? "拖曳旋轉 · 點「返回滑頁」繼續閱讀"
+      : touchUi.matches
+        ? "上下滑頁 · 點「觸控旋轉」操作模型"
+        : "拖曳旋轉 · ＋／−縮放 · 滾輪捲頁";
   }
-  document.getElementById('touch-mode').addEventListener('click',()=>setTouchMode(document.getElementById('touch-mode').getAttribute('aria-pressed')!=='true'));
-  touchUi.addEventListener('change',()=>setTouchMode(false));
+  document
+    .getElementById("touch-mode")
+    .addEventListener("click", () =>
+      setTouchMode(document.getElementById("touch-mode").getAttribute("aria-pressed") !== "true"),
+    );
+  touchUi.addEventListener("change", () => setTouchMode(false));
   setTouchMode(false);
   controls.enableDamping = true;
   controls.dampingFactor = 0.075;
-  controls.minDistance = 220;
+  controls.minDistance = 120;
   controls.maxDistance = 4000;
   controls.maxPolarAngle = Math.PI * 0.49;
-  scene.add(new THREE.HemisphereLight("#fff9e9", "#a3aca0", 2.25));
-  const key = new THREE.DirectionalLight("#fff1d6", 3.2);
-  key.position.set(-450, 900, 650);
+  scene.add(new THREE.HemisphereLight("#fff9e9", "#a3aca0", 2.2));
+  const key = new THREE.DirectionalLight("#fff1d6", 3);
+  key.position.set(-250, 420, 300);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
-  key.shadow.camera.left = -900;
-  key.shadow.camera.right = 900;
-  key.shadow.camera.top = 1200;
-  key.shadow.camera.bottom = -800;
-  key.shadow.camera.near = 10;
-  key.shadow.camera.far = 3000;
+  Object.assign(key.shadow.camera, { left: -900, right: 900, top: 1400, bottom: -700, near: 10, far: 3000 });
   key.shadow.normalBias = 1;
   key.shadow.bias = -0.0002;
   key.shadow.radius = 4;
   scene.add(key);
-  const fill = new THREE.DirectionalLight("#e0eaf0", 1.65);
-  fill.position.set(500, 400, -450);
+  const fill = new THREE.DirectionalLight("#e0eaf0", 1.5);
+  fill.position.set(300, 200, -300);
   scene.add(fill);
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(10000, 10000),
+    new THREE.PlaneGeometry(4000, 4000),
     new THREE.ShadowMaterial({ color: "#5c6755", opacity: 0.16 }),
   );
   ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -6;
+  ground.position.y = -0.5;
   ground.receiveShadow = true;
   scene.add(ground);
-  const product = buildProducts();
+  let thickness = cardboard.thickness;
+  let product = buildProducts(thickness);
   scene.add(product.root);
-  const sizeView = buildSizeView();
-  scene.add(sizeView);
-  const cart = buildCart();
-  cart.visible = false;
-  scene.add(cart);
-  const planning=buildPlanningView(product,cart);scene.add(planning.root);
-  const externalIO=buildExternalIO();scene.add(externalIO.root);
-  let planningMode="internal",overviewRoute="all";
-  let view = "overview",
-    transition = null,
-    lastState = "ready";
+  let site = buildSite(product);
+  scene.add(site.root);
+
+  let view = "wiring",
+    transition = null;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let renderRequest = 0,
     stageVisible = true;
   function requestRender() {
-    if (!renderRequest && stageVisible && !document.hidden)
-      renderRequest = requestAnimationFrame(animate);
+    if (!renderRequest && stageVisible && !document.hidden) renderRequest = requestAnimationFrame(animate);
   }
   function invalidateGeometry() {
     renderer.shadowMap.needsUpdate = true;
     requestRender();
   }
+  // Wiring comes first: the teacher should first see where the box sits beside the machine.
+  const VIEWS = ["wiring", "overview", "back", "inside"];
   const presets = {
     overview: {
-      camera: [-1938, 1504, 2248],
-      target: [-120, 659, 0],
-      caption: "01 / 配置示意",
-      title: "木盒裝在超音波機左側",
-      copy: "木盒掛左側，右側給病床。讀卡機放在操作面板左側。",
+      camera: [300, 230, 360],
+      target: [0, 30, 0],
+      caption: "02 / 外觀尺寸",
+      title: "19 × 14 × 7 cm",
+      copy: "等大紙箱，先確認尺寸。",
       specs: [
-        ["木盒外尺寸", "220 × 220 × 100 mm"],
-        ["主機基準", "124 × 124 × 53.7 mm"],
-        ["操作", "插卡錄影・拔卡存檔"],
+        ["圓洞板・隔板", "各 8 × 7 cm"],
+        ["前側門", "左端開，孔對齊背面"],
       ],
+      door: 0,
+      explode: 0,
+      scale: "外觀 190 × 140 × 70 mm",
     },
-    box: {
-      camera: [620, 410, 700],
-      target: [20, 85, 35],
-      caption: "02 / 上掀維修",
-      title: "上蓋向左掀，主機直接取出",
-      copy: "左側通風孔上方設鉸鏈，向外掀開 95°；右側磁吸收合。後板 U 形口可從上方放線。",
+    back: {
+      camera: [-150, 170, -290],
+      target: [15, 30, -60],
+      caption: "03 / 背面孔位",
+      title: "背面孔位",
+      copy: "擷取器 USB 走圓洞，其餘線從開口插主機。",
       specs: [
-        ["上掀蓋", "220 × 220 × 9 mm"],
-        ["前板孔", "Ø30 mm，孔位依電源鍵調整"],
-        ["板材", "9 mm 夾板"],
+        ["圓洞", "擷取器 USB"],
+        ["USB ×2", "擷取器・讀卡機"],
+        ["網路孔", "網路線"],
+        ["DC", "電源（靠圓洞）"],
       ],
+      door: 0,
+      explode: 0,
+      scale: "主機 HDMI／DP 是輸出，不接",
+    },
+    wiring: {
+      camera: [-1350, 1050, 750],
+      target: [-250, 640, -120],
+      caption: "01 / 放置位置與連線",
+      title: "放在超音波機左側",
+      copy: "背面朝機身，門朝外。",
+      specs: [
+        ["位置", "機身左側・操作台下"],
+      ],
+      door: 0,
+      explode: 0,
+      xray: true,
+      site: true,
+      scale: "機器外形與放置位置為示意",
     },
     inside: {
-      camera: [1000, 680, 1120],
-      target: [85, 85, 0],
-      caption: "03 / 箱體與固定件爆炸圖",
-      title: "六片板件與三組固定件",
-      copy: "板件 A-F；固定件 G-I。尺寸與數量依同一比例呈現，金屬鉤與木條為參考估算。",
+      camera: [420, 360, 420],
+      target: [0, 30, -50],
+      caption: "04 / 紙板拆解",
+      title: "七片紙板 A–G",
+      copy: "各 1 片。",
       specs: [
-        ["箱體 A-F", "6 片，板厚 9 mm"],
-        ["固定件 G-I", "J 鉤 2、木條1、軟墊2"],
-        ["尺寸狀態", "估算示意，待實機確認"],
+        ["上下 A・B", "19 × 14 cm"],
+        ["左右 C・D", "14 × 7 cm"],
+        ["門 E", "19 × 7 cm"],
+        ["F・G", "8 × 7 cm"],
       ],
-    },
-    size: {
-      camera: [380,270,440],target: [0,35,0],caption: "04 / 主機尺寸",
-      title: "主機本體放得下",
-      copy: "深色為14 × 14 × 6 cm驗證本體，紫框為盒內空間。下列為級距示意，非市場極值或統計平均。",
-      specs: [
-        ["小型示意", "約 7 × 7 × 4.5 cm"],
-        ["中型示意", "約 13 × 13 × 5 cm"],
-        ["較大示意", "約 18 × 18 × 6 cm"],
-      ],
+      door: 0,
+      explode: 100,
+      scale: "板厚 3 mm・外觀不變",
     },
   };
-  const planningPresets={
-    internal:{camera:[450,350,520],target:[0,45,0],caption:"04 / 盒內設備",title:"主機與擷取卡直接放入",copy:"設備放在防滑墊上；掀開上蓋，即可取出設備；前板固定。",specs:[["小主機","124 × 124 × 53.7 mm"],["擷取卡","45 × 90 × 20 mm 示意"],["變壓器","盒外獨立托座"]],detail:'<b>盒內配置</b><p>主機與擷取卡直接放置，不加束帶。底部鋪防滑墊，接頭留餘線，保留原廠風口。</p><small>防滑墊不等於鎖固；推車移動時，須實測設備是否滑動。設備尺寸依實物確認。</small>'},
-    size:{...presets.size,caption:"04 / 主機尺寸",detail:''},
-    mount:{camera:[-1550,1130,820],target:[-325,725,-165],caption:"04 / 掛鉤與前伸支撐",title:"先向前跨過懸空區，再靠住機身",copy:"木盒仍掛在後把手左側。下方木條沿機器前方延伸，兩塊軟墊在前端接觸機身側面。",specs:[["支撐方向","向機器前方，不只是側向加厚"],["示意木條","總長150 × 厚10 × 高30 mm"],["固定／突出","約50／100 mm，待實機確認"]],detail:'<b>把手下方是懸空的</b><p>支撐臂先固定在木盒側面下緣，再向前跨過空隙；前端軟墊靠機身左側，防止木盒傾斜。木條長15、厚1、高3公分；含5公分固定段與10公分突出段。前端軟墊直接貼在支撐臂上，不加端墊塊。</p><small>軟墊厚6 mm，直接貼木條。機身側面寬度為示意，接觸間隙、木條剛性與固定方式須實測確認。</small>'},
+  const routeSpecs = {
+    all: null,
+    video: [["HDMI", "超音波 → 前孔 → 擷取器"], ["USB", "擷取器 → 後孔 → 主機背面"]],
+    reader: [["USB", "讀卡機 → 往後沿機器 → 主機背面"]],
+    power: [["DC", "插座 → 變壓器 → 主機背面"]],
+    network: [["網路", "牆上網路孔 → 主機背面"]],
   };
-  const routeBase={camera:[-2300,1450,1600],target:[-180,670,-120],caption:"01 / 線路檢視"};
-  const routePresets={
-    all:{...routeBase,title:"三條線，各自看清楚",copy:"選擇單一線路，查看起點、穿線孔與主機接頭；木盒自動透明。",specs:[["影像・藍色","HDMI → 擷取卡 → USB"],["讀卡・青色","讀卡機 → 主機 USB"],["電源・橙色","插座 → 變壓器 → DC"]],detail:'<b>三條線分開辨識</b><p>影像線包含擷取卡轉出的 USB，整段同為藍色。讀卡線為青色；電源線為橙色。</p><small>三條線由後板向上開放的 U 形口入盒，不必把接頭穿過圓孔；邊緣加護邊，關蓋前整理餘線。右側孔保留備用。</small>'},
-    video:{...routeBase,camera:[-1600,1150,-1350],target:[-350,780,-230],title:"影像線・藍色",copy:"超音波 HDMI 輸出 → 既有擷取卡 → 小主機 USB。",specs:[["起點","超音波 HDMI OUT"],["中間","擷取卡 HDMI IN → USB"],["終點","主機 USB 影像來源"]],detail:'<b>沿用原擷取概念</b><p>HDMI 經後板 U 形口入盒，接擷取卡；擷取卡再以 USB 接主機。兩段都以藍色表示同一條影像路徑。</p><small>主機 HDMI 通常是輸出，不能直接收影像；既有擷取卡的 Windows 相容性仍須實測。</small>'},
-    reader:{...routeBase,camera:[-1700,1250,800],target:[-260,820,-110],title:"讀卡線・青色",copy:"外接讀卡機的 USB 線，沿把手後方進盒，接主機 USB。",specs:[["起點","操作面板左側讀卡機"],["入盒","後板 U 形口：寬45、深63.5 mm"],["終點","主機另一個 USB 孔"]],detail:'<b>與影像線分開</b><p>讀卡機直接接主機 USB，不經 HDMI 擷取卡。插拔卡啟停錄影，由電腦上的程式處理。</p><small>走線保留彎曲與維修餘量，不讓接頭承受懸吊重量。</small>'},
-    power:{...routeBase,camera:[-2250,1250,-1450],target:[-380,470,-290],title:"電源線・橙色",copy:"院內核可插座 → 原廠外接變壓器 → 小主機 DC 輸入。",specs:[["插座至變壓器","AC 電源線"],["變壓器位置","盒外獨立托座"],["變壓器至主機","低壓 DC 線經 U 形口"]],detail:'<b>只有 DC 線進木盒</b><p>變壓器留在盒外保留散熱，低壓電源線經後板 U 形口接主機 DC 插孔，閉蓋前確認沒有夾線。</p><small>變壓器電壓與插頭依實際主機原廠規格；插座與托座位置為示意。</small>'}
+  let route = "all";
+  // Camera per cable in the ultrasound scene.
+  const routeCameras = {
+    video: { camera: [-650, 1050, -950], target: [-330, 700, -200] },
+    reader: { camera: [-1300, 1500, 450], target: [-300, 820, -60] },
+    power: { camera: [-2150, 950, -300], target: [-440, 360, -290] },
+    network: { camera: [-1900, 1000, 300], target: [-450, 420, -330] },
   };
+
   const hotspotRoot = document.getElementById("hotspots");
-  const hotspots = [];
-  function addHotspot(text, owner, point, views, route = null) {
+  let hotspots = [];
+  function addHotspot(text, owner, point, views, routeKey = null, detail = false) {
     const el = document.createElement("span");
-    el.className = "hotspot";
+    el.className = routeKey ? `hotspot route-${routeKey}` : "hotspot";
     el.textContent = text;
     hotspotRoot.appendChild(el);
-    hotspots.push({
-      el,
-      owner,
-      point: new THREE.Vector3(...point),
-      projected: new THREE.Vector3(),
-      views,route,
+    hotspots.push({ el, owner, point: new THREE.Vector3(...point), projected: new THREE.Vector3(), views, route: routeKey, detail });
+  }
+  const { length: L, depth: D, height: H } = cardboard.outer;
+  // Labels are tied to the current model objects, so they are rebuilt with the model.
+  function registerHotspots() {
+  hotspotRoot.replaceChildren();
+  hotspots = [];
+  const S = product.spots,
+    R = product.root;
+  const up = ([x, y, z], dy, dz = 0) => [x, y + dy, z + dz];
+  addHotspot("長 19 cm", R, [0, 0, D / 2 + 34], ["overview"]);
+  addHotspot("深 14 cm", R, [L / 2 + 36, 0, 0], ["overview"]);
+  addHotspot("高 7 cm", R, [-L / 2 - 30, H / 2, D / 2], ["overview"]);
+  addHotspot("前孔：HDMI 線穿入", R, up(S.frontHole, 50, 4), ["overview"]);
+
+  addHotspot("圓洞 ← 擷取器 USB", R, up(S.hole, 52, -6), ["back"]);
+  addHotspot("HDMI／DP（不接）", R, up(S.hdmi, 62, -4), ["back"]);
+  addHotspot("網路孔 ← 網路線", R, up(S.lan1, -46, -4), ["back"]);
+  addHotspot("USB ← 讀卡機", R, up(S.usb1, 40, -4), ["back"]);
+  addHotspot("USB ← 擷取器", R, up(S.usb2, -38, -4), ["back"]);
+  addHotspot("DC ← 變壓器", R, up(S.dc, -50, -4), ["back"]);
+  const T = site.spots;
+  addHotspot("超音波機（示意）", site.root, T.machine, ["wiring"]);
+  addHotspot("紙箱（固定方式待定）", site.root, T.box, ["wiring"]);
+  // Wiring labels are coloured per cable. Start/end labels show in "all"; detail labels per cable.
+  addHotspot("① 超音波 HDMI 輸出", site.root, T.ultrasound, ["wiring"], "video");
+  addHotspot("HDMI 線 → 前孔", site.root, T.hole, ["wiring"], "video", true);
+  addHotspot("擷取器 → 後孔 → 主機背面 USB", site.root, T.capture, ["wiring"], "video", true);
+  addHotspot("② USB 讀卡機（機器上方）", site.root, T.reader, ["wiring"], "reader");
+  addHotspot("主機背面 USB", site.root, T.usb, ["wiring"], "reader", true);
+  addHotspot("變壓器（盒外）", site.root, T.adapter, ["wiring"], "power", true);
+  addHotspot("③ 插座", site.root, T.outlet, ["wiring"], "power");
+  addHotspot("主機 DC", site.root, T.dc, ["wiring"], "power", true);
+  addHotspot("④ 牆上網路孔", site.root, T.jack, ["wiring"], "network");
+  addHotspot("主機網路孔", site.root, T.lan, ["wiring"], "network", true);
+  const boardNames = { A: "上板", B: "底板", C: "左板", D: "右板", E: "前側門", F: "圓洞板", G: "隔板" };
+  const boardPoints = {
+    A: [0, H, 0],
+    B: [0, 0, D / 2],
+    C: [-L / 2, H / 2 + 10, 0],
+    D: [L / 2, H / 2 + 10, 0],
+    E: [92, H / 2, 4],
+    F: [-55, H + 4, -70],
+    G: [-40, H + 4, -30],
+  };
+  for (const [id, point] of Object.entries(boardPoints))
+    addHotspot(`${id} ${boardNames[id]}`, product.boards[id], point, ["inside"]);
+  }
+  registerHotspots();
+
+  // Board thickness: rebuild the box (outer size fixed) and report whether the PC still fits.
+  const PC_NEEDS = cardboard.pc.height + 2; // PC on its feet
+  function disposeTree(o) {
+    o.traverse((m) => {
+      if (m.isMesh) {
+        m.geometry.dispose();
+        if (m.userData.originalMaterial && m.material !== m.userData.originalMaterial) m.material.dispose();
+      }
     });
   }
-  addHotspot("把手左側主機盒", product.main, [0, 125, 0], ["overview"]);
-  addHotspot("USB 讀卡機", product.reader, [0, 62, 0], ["overview", "box"]);
-  addHotspot("超音波機（示意）", cart, [-50, 920, -90], ["overview"]);
-  addHotspot("向左掀蓋 95°", product.lid, [112, 12, 0], ["box"]);
-  addHotspot("後板 U 形穿線口",product.boards.E,[45,105,-110],["box"]);
-  addHotspot("前板 Ø30 電源操作孔",product.front,[18,42,117],["box"]);
-  for (const [id, point] of Object.entries({
-    A: [112, 12, 0],
-    B: [0, 4.5, 110],
-    C: [-110, 65, 0],
-    D: [110, 65, 0],
-    E: [0, 65, -110],
-    F: [0, 65, 110],
-  }))
-    addHotspot(
-      id +
-        " " +
-        { A: "上掀蓋", B: "底板", C: "左板", D: "右板", E: "後板", F: "前板" }[
-          id
-        ],
-      product.boards[id],
-      point,
-      ["inside"],
-    );
-  addHotspot('G 雙 J 鉤 ×2 · 高149／出53／寬28（估）',product.boards.G,[145,215,25],['inside']);
-  addHotspot('H 前伸臂 · 長150／厚10／高30（估）',product.boards.H,[115,45,135],['inside']);
-  addHotspot('I 軟墊 ×2 · 厚6／高30／寬18（估）',product.boards.I,[160,35,192],['inside']);
-  addHotspot("寬 14 cm",sizeView,[0,4,101],["plan-size"]);
-  addHotspot("深 14 cm",sizeView,[103,4,0],["plan-size"]);
-  addHotspot("高 6 cm",sizeView,[-100,45,65],["plan-size"]);
-  addHotspot("盒內 20.2 × 20.2 × 8.2 cm",sizeView,[0,108,-55],["plan-size"]);
-  addHotspot("小主機",planning.internal,[-42,85,-20],["plan-internal"]);
-  addHotspot("沿用的擷取卡",planning.internal,[67,52,15],["plan-internal"]);
-  addHotspot("防滑墊，直接放置",planning.internal,[-78,42,90],["plan-internal"]);
-  addHotspot("上方雙 J 掛鉤",planning.hook,[-335,850,-235],["plan-mount"]);
-  addHotspot("向後突出的把手",planning.hook,[-150,855,-337],["plan-mount"]);
-  addHotspot("向前跨過懸空區",planning.hook,[-308,715,-130],["plan-mount"]);
-  addHotspot("前端軟墊接觸機身",planning.hook,[-287,700,-74],["plan-mount"]);
-  addHotspot("院內核可插座",planning.io,[-760,230,-370],["plan-io"],"power");
-  addHotspot("原廠變壓器・盒外固定",planning.io,[-185,475,-145],["plan-io"],"power");
-  addHotspot("超音波 HDMI 輸出",planning.io,[-289,805,-70],["plan-io"],"video");
-  addHotspot("HDMI → 擷取卡 → USB 主機",planning.io,[-433,785,-260],["plan-io"],"video");
-  addHotspot("外接 USB 讀卡機",planning.io,[-410,990,185],["plan-io"],"reader");
+  function setThickness(t) {
+    thickness = t;
+    const door = product.getDoor(),
+      explode = product.getExplode();
+    scene.remove(product.root, site.root);
+    disposeTree(product.root);
+    disposeTree(site.root);
+    product = buildProducts(t);
+    site = buildSite(product);
+    scene.add(product.root, site.root);
+    registerHotspots();
+    showThicknessStatus(t);
+    presets.inside.scale = `板厚 ${t} mm・外觀不變`;
+    setView(view);
+    setExplode(Math.round(explode * 100));
+    setDoor(door);
+  }
+  function showThicknessStatus(t) {
+    const inner = H - 2 * t,
+      spare = Math.round((inner - PC_NEEDS) * 10) / 10;
+    const status = document.getElementById("thickness-status");
+    status.textContent =
+      spare >= 0
+        ? `盒內高 ${inner} mm，主機放得下（餘 ${spare} mm）`
+        : `盒內高 ${inner} mm，主機放不下（差 ${-spare} mm）`;
+    status.classList.toggle("bad", spare < 0);
+  }
+
   function updateHotspots() {
     const enabled = document.getElementById("labels").checked;
     hotspots.forEach((h) => {
       const p = h.owner.localToWorld(h.projected.copy(h.point)).project(camera);
       const visible =
-        enabled &&
-        h.views.includes(view === "overview" ? "plan-io" : view === "planning" ? "plan-"+planningMode : view) &&
-        (!h.route || overviewRoute === "all" || overviewRoute === h.route) &&
-        p.z < 1 &&
-        p.z > -1 &&
-        Math.abs(p.x) < 0.94 &&
-        Math.abs(p.y) < 0.86;
+        enabled && h.views.includes(view) && (!h.route || route === h.route || (!h.detail && route === "all")) && p.z < 1 && p.z > -1 && Math.abs(p.x) < 0.94 && Math.abs(p.y) < 0.86;
       h.el.hidden = !visible;
       if (visible) {
         h.el.style.left = `${(p.x * 0.5 + 0.5) * stage.clientWidth}px`;
@@ -247,13 +288,12 @@ try {
     product.setDoor(degrees);
     const b = document.getElementById("door-toggle");
     b.setAttribute("aria-pressed", String(degrees > 0));
-    b.textContent = degrees > 0 ? "關閉上蓋" : "掀開上蓋";
+    b.textContent = degrees > 0 ? "關上側門" : "打開側門";
     invalidateGeometry();
   }
   function setExplode(value) {
     if (Number(value) > 0) setDoor(0);
     product.setExplode(Number(value) / 100);
-    product.link.visible=false;
     document.getElementById("explode").value = String(value);
     document.getElementById("explode-value").textContent = `${value}%`;
     invalidateGeometry();
@@ -264,12 +304,10 @@ try {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    const p = view === "planning" ? planningPresets[planningMode] : view === "overview" ? routePresets[overviewRoute] : presets[view];
+    const p = view === "wiring" && routeCameras[route] ? { ...presets.wiring, ...routeCameras[route] } : presets[view];
     const pos = new THREE.Vector3(...p.camera),
       target = new THREE.Vector3(...p.target);
-    if (product.getDoor() > 0 && !cart.visible)
-      pos.sub(target).multiplyScalar(1.22).add(target);
-    if (w / h < 1.1) pos.sub(target).multiplyScalar(1.4).add(target);
+    if (w / h < 1.1) pos.sub(target).multiplyScalar(1.45).add(target);
     if (reduced) {
       camera.position.copy(pos);
       controls.target.copy(target);
@@ -286,56 +324,29 @@ try {
   function setView(v) {
     setTouchMode(false);
     view = v;
-    const p = v === "planning" ? planningPresets[planningMode] : v === "overview" ? routePresets[overviewRoute] : presets[v];
-    const isSize=v==='planning'&&planningMode==='size';
-    const isWiring=v==='overview';
-    cart.visible=v==='overview'&&!isWiring;
-    sizeView.visible=isSize;
-    product.root.visible=v!=='planning'&&!isWiring;
-    planning.root.visible=(v==='planning'&&!isSize)||isWiring;
-    planning.setMode(isWiring?'io':planningMode);planning.setRoute(overviewRoute);
-    externalIO.root.visible=false;
-    document.getElementById('route-controls').hidden=v!=='overview';
-    document.getElementById('overview-controls').style.setProperty('--route-index',String(['all','video','reader','power'].indexOf(overviewRoute)));
-    document.getElementById('planning-controls').hidden=v!=='planning';
-    document.getElementById('meeting-notes').hidden=v!=='planning';
-    document.getElementById('planning-details').hidden=!(isWiring||(v==='planning'&&!isSize));
-    document.getElementById('planning-details').innerHTML=p.detail||'';
-    stage.closest('.studio').classList.toggle('planning-mode',v==='planning'||isWiring);
-    document.querySelectorAll('[data-plan]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.plan===planningMode)));
-    document.querySelectorAll('[data-route]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.route===overviewRoute)));
-    stage.closest('.studio').classList.toggle('size-mode',isSize);
-    document.getElementById('size-fit').hidden=!isSize;
-    document.getElementById('door-toggle').hidden=v==='planning'||isWiring;
-    document.getElementById('explode').hidden=v==='planning'||isWiring;
-    document.querySelector('.explode-label').hidden=v==='planning'||isWiring;
-    product.layout(v==='overview');
-    setExplode(v==='inside'?100:0);
-    product.link.visible=false;
-    setDoor(0);
-    product.selectBoard(
-      v === "inside"
-        ? document.querySelector("[data-board][aria-pressed=true]")?.dataset
-            .board
-        : null,
-    );
+    const p = presets[v];
+    product.setDimensions(v === "overview");
+    product.root.visible = !p.site;
+    site.root.visible = !!p.site;
+    site.setRoute(route);
+    product.setXray(!!p.xray);
+    product.setRoute("all");
+    document.getElementById("route-controls").hidden = v !== "wiring";
+    document.querySelectorAll("[data-route]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.route === route)));
     document
-      .querySelectorAll("[data-view]")
-      .forEach((b) =>
-        b.setAttribute("aria-pressed", String(b.dataset.view === v)),
-      );
-    document
-      .querySelector(".view-switch")
-      .style.setProperty(
-        "--view-index",
-        String(["overview", "box", "inside", "planning"].indexOf(v)),
-      );
+      .getElementById("route-switch")
+      .style.setProperty("--route-index", String(["all", "video", "reader", "power", "network"].indexOf(route)));
+    setExplode(p.explode);
+    setDoor(p.door);
+    product.selectBoard(v === "inside" ? document.querySelector("[data-board][aria-pressed=true]")?.dataset.board : null);
+    document.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
+    document.getElementById("view-switch").style.setProperty("--view-index", String(VIEWS.indexOf(v)));
     document.getElementById("view-caption").textContent = p.caption;
     document.getElementById("detail-index").textContent = p.caption.slice(0, 2);
     document.getElementById("detail-title").textContent = p.title;
     document.getElementById("detail-copy").textContent = p.copy;
     document.getElementById("specs").replaceChildren(
-      ...p.specs.map(([a, b]) => {
+      ...((v === "wiring" && routeSpecs[route]) || p.specs).map(([a, b]) => {
         const row = document.createElement("div"),
           dt = document.createElement("dt"),
           dd = document.createElement("dd");
@@ -345,28 +356,12 @@ try {
         return row;
       }),
     );
-    document.getElementById("scale-caption").textContent=isWiring ? "透明木盒・藍：影像・青：讀卡・橙：電源" : isSize ? "主機本體與盒內空間對照" : v==='planning' ? "尺寸與支點位置待實機確認" : cart.visible ? "參照照片調整，實機尺寸待量測" : "主機盒 220 × 220 × 100 mm";
+    document.getElementById("scale-caption").textContent = p.scale;
     frame();
   }
-  function setState(s) {
-    lastState = s;
-    product.setState(s);
-    invalidateGeometry();
-  }
-  document
-    .querySelectorAll("[data-view]")
-    .forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
-  document.querySelectorAll('[data-plan]').forEach(b=>b.addEventListener('click',()=>{planningMode=b.dataset.plan;setView('planning');}));
-  document.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>{overviewRoute=b.dataset.route;setView('overview');}));
-  const routeButtons=[...document.querySelectorAll('[data-route]')];
-  document.getElementById('overview-controls').addEventListener('keydown',e=>{
-    if(e.ctrlKey||e.metaKey||e.altKey)return;
-    const i=routeButtons.indexOf(document.activeElement);if(i<0)return;
-    const n=e.key==='ArrowRight'?(i+1)%4:e.key==='ArrowLeft'?(i+3)%4:e.key==='Home'?0:e.key==='End'?3:-1;
-    if(n<0)return;e.preventDefault();routeButtons[n].focus();overviewRoute=routeButtons[n].dataset.route;setView('overview');
-  });
+  document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
   const viewButtons = [...document.querySelectorAll("[data-view]")];
-  document.querySelector(".view-switch").addEventListener("keydown", (e) => {
+  document.getElementById("view-switch").addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const current = viewButtons.indexOf(document.activeElement);
     if (current < 0) return;
@@ -380,96 +375,136 @@ try {
     viewButtons[next].focus();
     setView(viewButtons[next].dataset.view);
   });
-
-  document.getElementById("door-toggle").addEventListener("click", () => {
-    if (view !== "box") {
-      setView("box");
-      setDoor(95);
-    } else if (product.getDoor() > 0) {
-      setDoor(0);
-    } else {
-      setExplode(0);
-      setDoor(95);
+  document.querySelectorAll("[data-route]").forEach((b) =>
+    b.addEventListener("click", () => {
+      route = b.dataset.route;
+      setView("wiring");
+    }),
+  );
+  function toggleDoor() {
+    if (product.getDoor() > 0) setDoor(0);
+    else {
+      if (product.getExplode() > 0) setExplode(0);
+      setDoor(105);
     }
-    frame();
+  }
+  document.getElementById("door-toggle").addEventListener("click", toggleDoor);
+  // A click (not a drag) on the door in the 3D view opens or closes it.
+  const raycaster = new THREE.Raycaster(),
+    pointer = new THREE.Vector2();
+  let downAt = null;
+  function hitsDoor(e) {
+    const r = renderer.domElement.getBoundingClientRect();
+    pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+    let o = raycaster.intersectObject(product.main, true)[0]?.object;
+    while (o && o !== product.door) o = o.parent;
+    return !!o;
+  }
+  renderer.domElement.addEventListener("pointerdown", (e) => (downAt = [e.clientX, e.clientY]));
+  renderer.domElement.addEventListener("pointerup", (e) => {
+    const start = downAt;
+    downAt = null;
+    if (!start || Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 6) return;
+    if (product.root.visible && product.getExplode() === 0 && hitsDoor(e)) toggleDoor();
+  });
+  renderer.domElement.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse" || e.buttons) return;
+    renderer.domElement.style.cursor = product.root.visible && product.getExplode() === 0 && hitsDoor(e) ? "pointer" : "";
   });
   document.getElementById("explode").addEventListener("input", (e) => {
-    const value = e.target.value;
     if (view !== "inside") setView("inside");
-    setExplode(value);
+    setExplode(e.target.value);
   });
-  function zoomModel(factor){
-    transition=null;
-    const offset=camera.position.clone().sub(controls.target),distance=offset.length();
-    const next=THREE.MathUtils.clamp(distance*factor,controls.minDistance,controls.maxDistance);
+  function zoomModel(factor) {
+    transition = null;
+    const offset = camera.position.clone().sub(controls.target),
+      distance = offset.length();
+    const next = THREE.MathUtils.clamp(distance * factor, controls.minDistance, controls.maxDistance);
     camera.position.copy(controls.target).add(offset.setLength(next));
-    controls.update();requestRender();
-    document.getElementById('zoom-status').textContent=next===distance?'已到縮放範圍':factor<1?'已放大模型':'已縮小模型';
+    controls.update();
+    requestRender();
+    document.getElementById("zoom-status").textContent =
+      next === distance ? "已到縮放範圍" : factor < 1 ? "已放大模型" : "已縮小模型";
   }
-  document.getElementById('zoom-in').addEventListener('click',()=>zoomModel(1/1.18));
-  document.getElementById('zoom-out').addEventListener('click',()=>zoomModel(1.18));
-  document.getElementById("reset").addEventListener("click",()=>{setTouchMode(false);frame();document.getElementById('zoom-status').textContent='已重設視角';});
+  document.getElementById("zoom-in").addEventListener("click", () => zoomModel(1 / 1.18));
+  document.getElementById("zoom-out").addEventListener("click", () => zoomModel(1.18));
+  document.getElementById("reset").addEventListener("click", () => {
+    setTouchMode(false);
+    frame();
+    document.getElementById("zoom-status").textContent = "已重設視角";
+  });
   controls.addEventListener("start", () => {
     transition = null;
     requestRender();
   });
   controls.addEventListener("change", requestRender);
   document.getElementById("labels").addEventListener("change", requestRender);
-  async function exportModel(fullScene = true) {
+  async function exportModel() {
     const { GLTFExporter } = await import("./vendor/GLTFExporter.js");
     const prev = product.getExplode(),
       prevDoor = product.getDoor(),
-      wasMounted = cart.visible;
-    product.layout(fullScene);
+      dimsVisible = product.dims.visible;
     product.setExplode(0);
     product.setDoor(0);
-    product.link.visible=false;
-    product.root.updateMatrixWorld(true);
-    cart.updateMatrixWorld(true);
-    const clone = new THREE.Group();
-    clone.name = fullScene
-      ? "ForHer V14 - ultrasound and recorder scene"
-      : "ForHer V14 - recorder box and reader";
-    const productsClone=product.root.clone(true);productsClone.visible=true;clone.add(productsClone);
-    if (fullScene) {
-      const context = cart.clone(true);
-      context.visible = true;
-      clone.add(context);
-      const ioClone=externalIO.root.clone(true);ioClone.visible=true;clone.add(ioClone);
-    }
+    product.setDimensions(false);
+    product.setXray(false);
+    const clone = product.root.clone(true);
     clone.scale.setScalar(0.001);
     clone.updateMatrixWorld(true);
-    product.layout(wasMounted);
     product.setExplode(prev);
     product.setDoor(prevDoor);
-    return new GLTFExporter().parseAsync(clone, {
-      binary: true,
-      onlyVisible: true,
-      maxTextureSize: 1024,
-    });
+    product.setDimensions(dimsVisible);
+    return new GLTFExporter().parseAsync(clone, { binary: true, onlyVisible: true });
   }
-  // The complete scene is pre-exported so downloads do not rebuild textures on the visitor's device.
+  // The model is pre-exported so downloads do not rebuild geometry on the visitor's device.
   document.getElementById("download").addEventListener("click", () => {
     const a = document.createElement("a");
-    a.href = "./models/forher-recorder-v14-no-end-block.glb";
-    a.download = "forher-recorder-v14-no-end-block.glb";
+    a.href = `./models/${MODEL_FILE}`;
+    a.download = MODEL_FILE;
     a.click();
   });
   new ResizeObserver(frame).observe(stage);
   document.getElementById("loading").hidden = true;
-  setView("overview");
+    // e.g. #wiring/video opens the ultrasound scene with only the video cable.
+  const [initialView, initialRoute] = location.hash.slice(1).split("/");
+  if (initialRoute in routeSpecs) route = initialRoute;
+  setView(VIEWS.includes(initialView) ? initialView : "wiring");
+  const thicknessInput = document.getElementById("thickness");
+  thicknessInput.addEventListener("change", () => {
+    const t = Number(thicknessInput.value);
+    if (!(t >= 2 && t <= 15)) {
+      thicknessInput.value = String(thickness);
+      return;
+    }
+    setThickness(t);
+  });
+  // Browsers may restore a previous value on reload; only rebuild when it differs.
+  const startT = Number(thicknessInput.value);
+  if (startT >= 2 && startT <= 15 && startT !== thickness) setThickness(startT);
+  else {
+    thicknessInput.value = String(thickness);
+    showThicknessStatus(thickness);
+  }
   function animate(time) {
     renderRequest = 0;
     if (!stageVisible || document.hidden) return;
     if (transition) {
       const f = Math.min(1, (time - transition.start) / 650),
         t = 1 - Math.pow(1 - f, 3);
-      camera.position.lerpVectors(transition.from, transition.to, t);
-      controls.target.lerpVectors(
-        transition.fromTarget,
-        transition.toTarget,
-        t,
+      // Orbit around the target instead of moving in a straight line through the box.
+      controls.target.lerpVectors(transition.fromTarget, transition.toTarget, t);
+      const a = new THREE.Spherical().setFromVector3(transition.from.clone().sub(transition.fromTarget)),
+        b = new THREE.Spherical().setFromVector3(transition.to.clone().sub(transition.toTarget));
+      let dTheta = b.theta - a.theta;
+      if (dTheta > Math.PI) dTheta -= 2 * Math.PI;
+      if (dTheta < -Math.PI) dTheta += 2 * Math.PI;
+      const step = new THREE.Spherical(
+        THREE.MathUtils.lerp(a.radius, b.radius, t),
+        THREE.MathUtils.lerp(a.phi, b.phi, t),
+        a.theta + dTheta * t,
       );
+      camera.position.setFromSpherical(step).add(controls.target);
       if (f === 1) transition = null;
     }
     const moving = controls.update();
@@ -498,18 +533,17 @@ try {
   // Local QA and source portability: no backend, accounts or patient data are used.
   window.recorderDesign = {
     setView,
-    setState,
     setExplode,
     setDoor,
     exportModel,
     renderer,
     scene,
-    product,
+    setThickness,
+    get product() {
+      return product;
+    },
     get view() {
       return view;
-    },
-    get state() {
-      return lastState;
     },
   };
 } catch (error) {

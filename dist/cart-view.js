@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { buildRearHandle } from './equipment-view.js';
 
 // Photo-informed proportions only. All geometry uses mm, not surveyed machine dimensions.
 export const cartDimensions={consoleWidth:620,consoleDepth:480,consolePitchDeg:14,bodyWidth:438.5,bodyHeight:527};
@@ -52,7 +51,6 @@ export function buildUltrasoundCart(){
  }
  tube(console,'Curved front push handle',[[-270,4,198],[-257,4,275],[-166,4,319],[166,4,319],[257,4,275],[270,4,198]],14,rim);
  tube(console,'Front handle dark grip',[[-115,4,319],[0,4,323],[115,4,319]],14.5,panel);
- block(root,'External reader edge bracket placeholder',[80,10,90],[-385,924,185],ivory,5);
  // Screen arm behind the deck, rather than a flat shelf over the rear handle.
  cylinder(root,'Monitor arm vertical hinge',30,150,[-215,1060,-130],metal);
  block(root,'Monitor arm horizontal segment',[180,30,48],[-140,1123,-130],metal,10);
@@ -71,7 +69,10 @@ export function buildUltrasoundCart(){
  block(monitor,'Monitor lower blue status bar',[470,6,1],[0,-147,25],mat('#3c6c7a'),0);
  for(let i=0;i<7;i++)block(monitor,'Monitor side menu tile',[28,11,1],[218,95-i*22,25],mat('#3c5968'),1);
  // The grip remains behind the body; only the side legs extend forward to attach.
- root.add(buildRearHandle());
+ // Rear handle projecting behind the shell (photo-informed, unmeasured).
+ const handle=group(root,'Rearward protruding handle');
+ tube(handle,'Rear transverse grip',[[-290,813,-337],[135,813,-337]],12,mat('#75817c'));
+ for(const x of [-290,135]) tube(handle,'Handle projecting backward from body',[[x,813,-80],[x,813,-337]],12,mat('#75817c'));
  block(root,'Ultrasound HDMI output placeholder',[4,12,22],[-309,759.5,-70],dark,1);
  root.userData={dimensionsAssumed:true,photoReferenceOnly:true,consoleRearHigherThanFront:true,noPatientImages:true};
  return root;

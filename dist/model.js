@@ -1,555 +1,365 @@
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "./vendor/RoundedBoxGeometry.js";
-import { buildFixings, installation } from "./equipment-view.js";
 
-import { buildUltrasoundCart } from "./cart-view.js";
-
-// Geometry uses millimetres. The GLB exporter converts the product root to metres.
-export const dimensions = {
-  main: [220, 100, 220],
-  reader: [116, 24, 88],
-  version: "13.0 total 150 mm support arm with 10 mm thickness and local end block",
+// V15 cardboard prototype. Geometry uses millimetres; the GLB export scales the root to metres.
+// Outer size and the two 80 x 70 boards are the measured prototype values given by the user.
+// Positions of the divider, the round hole and the mini PC are estimated from photos and video.
+export const cardboard = {
+  version: "15.0 cardboard prototype 190 x 140 x 70",
+  outer: { length: 190, depth: 140, height: 70 },
+  thickness: 3,
+  holeBoard: { width: 80, height: 70, holeDiameter: 18, holeCenterFromLeft: 40 },
+  divider: { depth: 80, height: 70, centerFromLeft: 55 },
+  pc: { width: 124, height: 53.7, depth: 124 },
+  doorMaxDegrees: 110,
 };
-const mat = (color, roughness = 0.55, metalness = 0) =>
-  new THREE.MeshStandardMaterial({ color, roughness, metalness });
-const graphite = mat("#303939", 0.48),
-  black = mat("#181f20", 0.45),
-  rubber = mat("#27302d", 0.9),
-  steel = mat("#a2aaa5", 0.28, 0.8),
-  green = mat("#2f6f5e", 0.8),
-  white = mat("#e6e9e4", 0.55);
 
-function woodTexture() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 1024;
-  const x = c.getContext("2d");
-  x.fillStyle = "#caa375";
-  x.fillRect(0, 0, 1024, 1024);
-  for (let i = 0; i < 630; i++) {
-    const v = (Math.sin(i * 12.9898) * 43758.5453) % 1;
-    const a = 0.025 + Math.abs(v) * 0.08;
-    x.strokeStyle = `rgba(${v > 0 ? 93 : 245},${v > 0 ? 62 : 209},${v > 0 ? 32 : 160},${a})`;
-    x.lineWidth = 0.4 + Math.abs(v) * 1.8;
-    x.beginPath();
-    const px = i * 1.75;
-    for (let y = 0; y <= 1024; y += 12) {
-      const k =
-        px + 5 * Math.sin(y * 0.005 + i * 0.12) + 2 * Math.sin(y * 0.013 + i);
-      y === 0 ? x.moveTo(k, y) : x.lineTo(k, y);
-    }
-    x.stroke();
-  }
-  for (let i = 0; i < 25; i++) {
-    x.strokeStyle = "rgba(99,67,35,.035)";
-    x.lineWidth = 2;
-    x.beginPath();
-    x.ellipse(
-      100 + i * 37,
-      470 + Math.sin(i) * 180,
-      4 + (i % 5),
-      170 + i * 3,
-      0.08,
-      0,
-      Math.PI * 2,
-    );
-    x.stroke();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
-  return t;
-}
-const oak = new THREE.MeshStandardMaterial({
-  map: woodTexture(),
-  roughness: 0.67,
-  color: "#fff2dd",
-});
-const edgeOak = mat("#c9a273", 0.72);
+const L = cardboard.outer.length,
+  D = cardboard.outer.depth,
+  H = cardboard.outer.height;
+// Board thickness is chosen per build (the page lets the viewer try wood thicknesses);
+// the outer size stays 190 x 140 x 70, so thicker boards shrink the inside.
+let T = cardboard.thickness,
+  INNER_H = H - 2 * T;
+const X0 = -L / 2,
+  X1 = L / 2,
+  Z0 = -D / 2,
+  Z1 = D / 2;
+
+const mat = (color, roughness = 0.85, metalness = 0) =>
+  new THREE.MeshStandardMaterial({ color, roughness, metalness });
+const kraft = mat("#c89b63"),
+  kraftInner = mat("#a8743c"),
+  graphite = mat("#2f3439", 0.5),
+  black = mat("#15181b", 0.55),
+  steel = mat("#a2aaa5", 0.3, 0.7),
+  usbBlue = mat("#3c7c94", 0.5),
+  tape = mat("#d8c39a", 0.6);
+
 function group(parent, name) {
   const g = new THREE.Group();
   g.name = name;
   parent?.add(g);
   return g;
 }
-function block(parent, name, w, h, d, x, y, z, material = oak, r = 1) {
-  const m = new THREE.Mesh(
-    r ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d),
-    material,
-  );
+function block(parent, name, w, h, d, x, y, z, material = kraft) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
   m.name = name;
   m.position.set(x, y, z);
-  m.castShadow = true;
-  m.receiveShadow = true;
+  m.castShadow = m.receiveShadow = true;
   parent.add(m);
   return m;
 }
-function roundPath(path, x, y, w, h, r) {
-  path.moveTo(x + r, y);
-  path.lineTo(x + w - r, y);
-  path.quadraticCurveTo(x + w, y, x + w, y + r);
-  path.lineTo(x + w, y + h - r);
-  path.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  path.lineTo(x + r, y + h);
-  path.quadraticCurveTo(x, y + h, x, y + h - r);
-  path.lineTo(x, y + r);
-  path.quadraticCurveTo(x, y, x + r, y);
-}
-function panel(parent, name, w, h, t, holes, material = oak) {
+// Flat board in the XY plane with optional circular holes, extruded along Z.
+function sheet(parent, name, w, h, holes = [], material = kraft) {
   const s = new THREE.Shape();
-  roundPath(s, -w / 2, -h / 2, w, h, 1);
-  holes.forEach(([x, y, hw, hh, r = 2]) => {
+  s.moveTo(-w / 2, -h / 2);
+  s.lineTo(w / 2, -h / 2);
+  s.lineTo(w / 2, h / 2);
+  s.lineTo(-w / 2, h / 2);
+  s.closePath();
+  for (const [x, y, r] of holes) {
     const p = new THREE.Path();
-    if (hw === hh && r === hw / 2) p.absarc(x, y, r, 0, Math.PI * 2, true);
-    else roundPath(p, x - hw / 2, y - hh / 2, hw, hh, r);
+    p.absarc(x, y, r, 0, Math.PI * 2, true);
     s.holes.push(p);
-  });
-  const geo = new THREE.ExtrudeGeometry(s, {
-    depth: t,
-    steps: 1,
-    bevelEnabled: false,
-  });
-  geo.translate(0, 0, -t / 2);
+  }
+  const geo = new THREE.ExtrudeGeometry(s, { depth: T, steps: 1, bevelEnabled: false, curveSegments: 32 });
+  geo.translate(0, 0, -T / 2);
   const m = new THREE.Mesh(geo, material);
   m.name = name;
   m.castShadow = m.receiveShadow = true;
   parent.add(m);
   return m;
 }
-function screw(parent, x, y, z) {
-  const g = group(parent, "Removable panel screw");
-  g.position.set(x, y, z);
-  const m = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.5, 2.5, 1.2, 16),
-    steel,
-  );
-  m.rotation.x = Math.PI / 2;
-  g.add(m);
-  block(g, "Screw slot", 3, 0.55, 0.4, 0, 0, 0.8, black, 0);
-  block(g, "Screw slot", 0.55, 3, 0.4, 0, 0, 0.8, black, 0);
-  return g;
-}
-function planeText(parent, name, w, h, x, y, z, draw) {
-  const c = document.createElement("canvas");
-  c.width = 1024;
-  c.height = Math.max(128, Math.round((1024 * h) / w));
-  const ctx = c.getContext("2d");
-  draw(ctx, c.width, c.height);
-  const texture = new THREE.CanvasTexture(c);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const material = new THREE.MeshBasicMaterial({
-    map: texture,
-    transparent: true,
-    side: THREE.DoubleSide,
-    toneMapped: false,
-  });
-  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
-  p.position.set(x, y, z);
-  p.name = name;
-  parent.add(p);
-  return { mesh: p, canvas: c, ctx, texture };
-}
-function label(parent, str, w, h, x, y, z, color = "#b6c0b3") {
-  return planeText(parent, str, w, h, x, y, z, (ctx, cw, ch) => {
-    ctx.clearRect(0, 0, cw, ch);
-    ctx.fillStyle = color;
-    ctx.font = `500 ${ch * 0.7}px Arial`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(str, cw / 2, ch / 2);
-  });
-}
-function cable(parent, name, points, r = 2, color = "#3a443e") {
-  const curve = new THREE.CatmullRomCurve3(
-    points.map((p) => new THREE.Vector3(...p)),
-  );
-  const m = new THREE.Mesh(
-    new THREE.TubeGeometry(curve, 40, r, 8, false),
-    mat(color, 0.8),
-  );
+function cable(parent, name, points, r, color) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+  const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, r, 10, false), mat(color, 0.6));
   m.name = name;
   m.castShadow = true;
   parent.add(m);
   return m;
 }
-function feet(parent, w, d) {
-  for (const x of [-w / 2 + 15, w / 2 - 15])
-    for (const z of [-d / 2 + 15, d / 2 - 15])
-      block(parent, "Non-slip rubber foot", 17, 5, 17, x, -2.5, z, rubber, 2);
+function arrow(parent, a, b, color = 0x7a2cb0) {
+  a = new THREE.Vector3(...a);
+  b = new THREE.Vector3(...b);
+  const v = b.clone().sub(a),
+    len = v.length();
+  parent.add(
+    new THREE.ArrowHelper(v.clone().normalize(), a, len, color, 6, 3),
+    new THREE.ArrowHelper(v.clone().negate().normalize(), b, len, color, 6, 3),
+  );
 }
 
-export function buildProducts() {
-  const products = group(null, "ForHer ultrasound recorder concept V14");
-  products.userData = {
+export function buildProducts(thickness = cardboard.thickness) {
+  T = thickness;
+  INNER_H = H - 2 * T;
+  const root = group(null, "ForHer ultrasound recorder cardboard prototype V15");
+  root.userData = {
     units: "millimetres before export",
-    design: "V14 left hinged top lid with fixed front access hole",
+    design: "V15 cardboard prototype: hinged front door, rear round-hole board, internal divider",
+    outerMm: "190 x 140 x 70",
+    holeBoardMm: "80 x 70",
+    dividerMm: "80 x 70",
+    positionsEstimatedFromPhotos: true,
     manufacturingReady: false,
-    mainEnvelopeMm: "220 x 220 x 100",
-    computerEnvelopeMm: "124 x 124 x 53.7",
-    plywoodMm: 9,
-    cartPlatformWidthMm: 589,
-    cartHeightMm: 1382,
-    cartDimensionsAreAssumed: true,
   };
-  const main = group(products, "Compact enclosure 220W 220D 100H mm");
-  const bottom = group(main, "B Bottom 220 x 220 x 9");
-  feet(bottom, 220, 220);
-  block(bottom, "B bottom plywood", 220, 9, 220, 0, 4.5, 0, oak, 0);
-  const doorPivot = group(main, "Top lid hinge pivot - rotate local Z to open left");
-  doorPivot.position.set(-112, 100, 0);
-  const lid = group(doorPivot, "A Top 220 x 220 x 9");
-  block(lid, "A hinged top plywood", 220, 9, 220, 112, -4.5, 0, oak, 0);
-  lid.userData={hingeSide:"left above ventilation",openingDegrees:95};
-  const left = group(main, "C Left 220 x 82 x 9");
-  const right = group(main, "D Right 220 x 82 x 9");
-  for (const side of [-1, 1]) {
-    const holes =
-      side === 1
-        ? [[70, 0, 45, 45, 22.5]]
-        : [
-            [-40, 0, 45, 45, 22.5],
-            [40, 0, 45, 45, 22.5],
-          ];
-    const p = panel(
-      side === 1 ? right : left,
-      side === 1
-        ? "D right cable hole diameter 45"
-        : "C left ventilation diameter 45 x 2",
-      220,
-      82,
-      9,
-      holes,
-    );
-    p.rotation.y = Math.PI / 2;
-    p.position.set(side * 105.5, 50, 0);
-  }
-  const rear = group(main, "E Rear 202 x 82 x 9");
-  // Open outline: the former diameter-45 hole now continues to the upper edge.
-  const notch = new THREE.Shape();
-  notch.moveTo(-101,-41);notch.lineTo(101,-41);notch.lineTo(101,41);
-  notch.lineTo(67.5,41);notch.lineTo(67.5,0);
-  notch.absarc(45,0,22.5,0,-Math.PI,true);
-  notch.lineTo(22.5,41);notch.lineTo(-101,41);notch.closePath();
-  const backGeometry=new THREE.ExtrudeGeometry(notch,{depth:9,steps:1,bevelEnabled:false});backGeometry.translate(0,0,-4.5);
-  const back=new THREE.Mesh(backGeometry,oak);back.name="E rear open U notch - 45 wide 63.5 deep R22.5";
-  back.position.set(0,50,-105.5);back.castShadow=back.receiveShadow=true;rear.add(back);
-  // Soft U edge trim stays below the lid sweep, with no crosspiece across the opening.
-  cable(rear,"Soft protective edging on U notch",[[22.5,90,-105.5],[22.5,50,-105.5],[29.1,34.1,-105.5],[45,27.5,-105.5],[60.9,34.1,-105.5],[67.5,50,-105.5],[67.5,90,-105.5]],1.1,"#555a57");
-  const front=group(main,"F Fixed front 202 x 82 x 9 - power access diameter 30");
-  const face=panel(front,"F fixed front power access diameter 30",202,82,9,[[18,-8,30,30,15]]);
-  face.position.set(0,50,105.5);
-  // Two surface hinges above the left ventilation holes. No inset joinery.
-  for(const z of [-70,70]){
-    const pin=new THREE.Mesh(new THREE.CylinderGeometry(2,2,24,16),steel);
-    pin.name="Left top hinge pin - fixed Z axis";pin.rotation.x=Math.PI/2;pin.position.set(-112,100,z);left.add(pin);
-    block(left,"Fixed top hinge leaf",1.5,16,24,-110.8,92,z,steel,0.3);
-    block(lid,"Moving top hinge leaf",16,1.5,24,10,0.9,z,steel,0.3);
-    block(left,"Hinge screw backing block",8,12,28,-97,84,z,edgeOak,0.3);
-  }
-  block(lid,"Top lid pull tab",16,6,24,202,5,65,graphite,1);
-  block(right,"Top lid magnetic catch",8,6,18,96,86,50,graphite,1);
-  block(lid,"Top lid magnetic strike plate",8,1,18,208,-9.5,50,steel,0.3);
-  label(front,"FORHER",72,11,-40,65,110.2,"#4b543e");
-  label(front,"ULTRASOUND RECORDER",79,5,-40,42,110.2,"#6d7158");
-  const equipment = group(main, "Internal equipment");
-  for (const x of [-94, 94])
-    for (const z of [-93, 93])
-      block(
-        equipment,
-        "Internal fixing cleat 10 x 10 x 82",
-        10,
-        82,
-        10,
-        x,
-        50,
-        z,
-        edgeOak,
-        0.5,
-      );
+  const main = group(root, "Cardboard box 190L 140D 70H mm");
 
-  const pc = group(
-    equipment,
-    "MSI Cubi N ADL size reference 124 x 124 x 53.7 mm - form illustrative",
+  const top = group(main, "A Top 190 x 140");
+  block(top, "A top cardboard 190 x 140", L, T, D, 0, H - T / 2, 0);
+  const bottom = group(main, "B Bottom 190 x 140");
+  block(bottom, "B bottom cardboard 190 x 140", L, T, D, 0, T / 2, 0);
+  const left = group(main, "C Left end 140 x 70");
+  block(left, "C left end cardboard 140 x 70", T, INNER_H, D, X0 + T / 2, H / 2, 0);
+  const right = group(main, "D Right end 140 x 70");
+  block(right, "D right end cardboard 140 x 70", T, INNER_H, D, X1 - T / 2, H / 2, 0);
+
+  // Front door: one long board hinged on the left vertical edge, swings outward to the left.
+  const doorPivot = group(main, "E front door hinge - rotate local Y to open");
+  doorPivot.position.set(X0 + T, 0, Z1);
+  const door = group(doorPivot, "E Front door 190 x 70");
+  const doorW = L - 2 * T;
+  // Front hole lines up with the rear round hole (photo of the prototype, same centre and size).
+  const frontHoleX = X0 + cardboard.holeBoard.holeCenterFromLeft - (X0 + T);
+  const doorMesh = sheet(door, "E front door cardboard 190 x 70 with hole", doorW, INNER_H, [[frontHoleX - doorW / 2, 0, cardboard.holeBoard.holeDiameter / 2]]);
+  doorMesh.position.set(doorW / 2, H / 2, -T / 2);
+  block(door, "Door pull tab", 14, 22, 2, doorW - 12, H / 2, 1, tape);
+  block(left, "Folded hinge tape", 4, INNER_H - 6, 10, X0 + 1, H / 2, Z1 - 3, tape);
+
+  // Rear: 80 x 70 board with a round hole at the left end; the remaining rear stays open for ports.
+  const hb = cardboard.holeBoard;
+  const holeBoard = group(main, "F Rear round-hole board 80 x 70");
+  const hbW = hb.width - T,
+    hbCenterX = X0 + T + hbW / 2,
+    holeX = X0 + hb.holeCenterFromLeft;
+  const hbMesh = sheet(
+    holeBoard,
+    "F rear board with round cable hole",
+    hbW,
+    INNER_H,
+    [[holeX - hbCenterX, 0, hb.holeDiameter / 2]],
   );
-  block(
-    pc,
-    "Mini PC chassis 124x124x53.7",
-    124,
-    53.7,
-    124,
-    -29,
-    42.85,
-    24,
-    graphite,
-    3,
-  );
-  block(pc, "PC top trim", 120, 1, 120, -29, 70.2, 24, black, 1.5);
-  for (let i = 0; i < 9; i++)
-    block(
-      pc,
-      "PC vent grille illustrative",
-      1.6,
-      0.6,
-      75,
-      -73 + i * 11,
-      71,
-      19,
-      black,
-      0.3,
-    );
-  const power = new THREE.Mesh(
-    new THREE.CylinderGeometry(4, 4, 1.5, 24),
-    steel,
-  );
+  hbMesh.position.set(hbCenterX, H / 2, Z0 + T / 2);
+
+  // Divider: 80 x 70 board standing from the rear wall, leaving a gap toward the door.
+  const dv = cardboard.divider;
+  const divider = group(main, "G Internal divider 80 x 70");
+  const dividerX = X0 + dv.centerFromLeft;
+  block(divider, "G divider cardboard 80 x 70", T, INNER_H, dv.depth, dividerX, H / 2, Z0 + T + dv.depth / 2, kraftInner);
+
+  // Mini PC reference (size from previous design, form illustrative).
+  const equipment = group(main, "Internal equipment - illustrative");
+  const pc = group(equipment, "Mini PC reference 124 x 124 x 53.7 mm");
+  const pcX = X1 - T - 1 - cardboard.pc.width / 2,
+    pcZ = Z0 + 2 + cardboard.pc.depth / 2,
+    pcY = T + 2 + cardboard.pc.height / 2;
+  block(pc, "Mini PC chassis", cardboard.pc.width, cardboard.pc.height, cardboard.pc.depth, pcX, pcY, pcZ, graphite);
+  block(pc, "Mini PC top grille", cardboard.pc.width - 10, 0.8, cardboard.pc.depth - 30, pcX, pcY + cardboard.pc.height / 2 + 0.4, pcZ - 6, black);
+  for (const dx of [-50, 50])
+    for (const dz of [-50, 50]) block(pc, "Rubber foot", 10, 2, 10, pcX + dx, T + 1, pcZ + dz, black);
+  const front = pcZ + cardboard.pc.depth / 2 + 0.6,
+    rear = pcZ - cardboard.pc.depth / 2 - 0.6;
+  for (const [dx, dy] of [[-44, -6], [-44, 6]]) {
+    block(pc, "Front USB-A", 12, 5, 1.4, pcX + dx, pcY + dy, front, black);
+    block(pc, "Front USB insert", 8, 1.6, 1.6, pcX + dx, pcY + dy, front + 0.2, usbBlue);
+  }
+  block(pc, "Front USB-C", 9, 3.2, 1.4, pcX - 18, pcY, front, black);
+  const power = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 1.4, 24), steel);
+  power.name = "Power button";
   power.rotation.x = Math.PI / 2;
-  power.position.set(18, 42, 87);
+  power.position.set(pcX + 46, pcY, front);
   pc.add(power);
-  for (const x of [-64, -43]) {
-    block(pc, "USB socket illustrative", 13, 6, 2, x, 43, 87, black, 0.5);
-    block(pc, "USB socket insert", 9, 2, 2.2, x, 43, 88, mat("#3c7c94"), 0);
+  // Rear ports face the open part of the rear wall. DC sits at the hole-board end of the
+  // opening (the right side when seen from behind), as requested by the user.
+  const portSpots = {};
+  const ports = [
+    ["hdmi", "Rear HDMI out - unused", -20, 8, 15, 5],
+    ["dp", "Rear DisplayPort - unused", -20, -8, 15, 6],
+    ["lan1", "Rear LAN 1 - network", 0, 2, 13, 11],
+    ["lan2", "Rear LAN 2 - spare", 16, 2, 13, 11],
+    ["usb1", "Rear USB-A 1 - card reader", 34, 7, 12, 5],
+    ["usb2", "Rear USB-A 2 - capture device", 34, -4, 12, 5],
+  ];
+  for (const [id, name, dx, dy, w, h] of ports) {
+    block(pc, name, w, h, 1.4, pcX + dx, pcY + dy, rear, black);
+    portSpots[id] = [pcX + dx, pcY + dy, rear];
   }
-  const capture = group(
-    equipment,
-    "Small USB capture placeholder 45W 90D 20H mm",
-  );
-  block(
-    capture,
-    "Capture device - size assumption",
-    45,
-    20,
-    90,
-    67,
-    25,
-    15,
-    black,
-    2,
-  );
-  const ct = label(capture, "CAPTURE", 32, 6, 67, 35.5, 15, "#afb9ad");
-  ct.mesh.rotation.x = -Math.PI / 2;
-  block(
-    capture,
-    "HDMI connector faces rear",
-    18,
-    8,
-    12,
-    67,
-    25,
-    -36,
-    steel,
-    0.7,
-  );
-  const {mounting,restraints,parts:fixtureParts}=buildFixings();main.add(mounting);equipment.add(restraints);
+  const dc = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 1.4, 20), steel);
+  dc.name = "Rear DC in";
+  dc.rotation.x = Math.PI / 2;
+  // DC must sit inside the rear opening, just right of the hole board (pcX - 36 is x = -7).
+  dc.position.set(pcX - 36, pcY + 5, rear);
+  pc.add(dc);
+  portSpots.dc = [pcX - 36, pcY + 5, rear];
+  portSpots.frontUsb = [pcX - 44, pcY + 6, front];
+  portSpots.power = [pcX + 46, pcY, front];
+  const led = new THREE.Mesh(new THREE.CircleGeometry(1.2, 12), mat("#7fd0ff", 0.3));
+  led.name = "Power LED";
+  led.position.set(pcX + 34, pcY, front + 0.8);
+  pc.add(led);
 
-  const reader = group(products, "Removable health card reader and cradle");
-  block(reader, "Reader cradle", 116, 5, 88, 0, 2.5, -9, graphite, 3);
-  block(
-    reader,
-    "Health card reader placeholder",
-    100,
-    19,
-    76,
-    0,
-    14,
-    -9,
-    black,
-    4,
-  );
-  block(reader, "Card insertion slot", 61, 2, 1, 0, 13, 29.5, rubber, 0.4);
-  for (const x of [-55, 55])
-    block(reader, "Cradle fixing stop", 5, 10, 40, x, 6, -18, graphite, 1);
-  const rt = label(reader, "CARD READER", 61, 8, 0, 24, -16, "#b8c6b8");
-  rt.mesh.rotation.x = -Math.PI / 2;
-  const card = group(reader, "Demo health card (fictional)");
-  block(
-    card,
-    "Demo card body",
-    54,
-    0.9,
-    70,
-    0,
-    13,
-    60,
-    mat("#d8e6d8", 0.65),
-    1,
-  );
-  const cardFace = planeText(
-    card,
-    "Fictional demo card",
-    53,
-    69,
-    0,
-    13.6,
-    60,
-    (ctx, w, h) => {
-      ctx.fillStyle = "#e4eadd";
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = "#77977e";
-      ctx.fillRect(0, 0, w, h * 0.16);
-      ctx.fillStyle = "#fff";
-      ctx.font = `${h * 0.075}px sans-serif`;
-      ctx.fillText("DEMO CARD", w * 0.08, h * 0.115);
-      ctx.fillStyle = "#b5a36c";
-      ctx.fillRect(w * 0.12, h * 0.28, w * 0.25, h * 0.2);
-      ctx.strokeStyle = "#867744";
-      ctx.lineWidth = 4;
-      ctx.strokeRect(w * 0.12, h * 0.28, w * 0.25, h * 0.2);
-      ctx.beginPath();
-      ctx.moveTo(w * 0.24, h * 0.28);
-      ctx.lineTo(w * 0.24, h * 0.48);
-      ctx.moveTo(w * 0.12, h * 0.38);
-      ctx.lineTo(w * 0.37, h * 0.38);
-      ctx.stroke();
-      ctx.fillStyle = "#425c4a";
-      ctx.font = `${h * 0.075}px sans-serif`;
-      ctx.fillText("僅供模型展示", w * 0.1, h * 0.66);
-      ctx.font = `${h * 0.065}px sans-serif`;
-      ctx.fillText("A*****6789", w * 0.1, h * 0.8);
-    },
-  );
-  cardFace.mesh.rotation.x = -Math.PI / 2;
-  // HDMI is received by a capture device, not the PC's HDMI output.
-  const link = group(products, "External connection cables");
-  let mounted = false,
-    explodeValue = 0,
-    doorAngle = 0,
-    state = "ready";
-  function drawLink() {
-    link.traverse((o) => {
-      if (o.isMesh) {
-        o.geometry.dispose();
-        o.material.dispose();
-      }
-    });
-    link.clear();
-    if (mounted) {
-      cable(
-        link,
-        "USB - card reader to computer",
-        [
-          [-231.25, 896.5, 99.25],
-          [-300, 890, -140],
-          [-425, 870, -245],
-          [-470, 630, -230],
-          [-420, 480, -120],
-        ],
-        2.4,
-      );
-      cable(
-        link,
-        "HDMI - ultrasound output to capture input",
-        [
-          [-306.9, 759.5, -186],
-          [-387, 730, -257],
-          [-435, 550, -245],
-          [-410, 480, -120],
-        ],
-        3,
-        "#455b65",
-      );
-    } else {
-      cable(
-        link,
-        "USB - card reader to computer",
-        [
-          [250, 13, 22],
-          [282, 10, -20],
-          [225, 5, -155],
-          [40, 5, -155],
-          [35, 50, -110],
-        ],
-        2.4,
-      );
-      cable(
-        link,
-        "HDMI input to enclosure",
-        [
-          [45, 50, -110],
-          [98, 25, -148],
-          [150, 5, -165],
-        ],
-        3,
-        "#455b65",
-      );
+  // Capture device in the small left compartment (size from the previous design: 45W 90D 20H).
+  const capture = group(equipment, "USB capture device 44W 90D 18H mm - size assumption");
+  const capX = (X0 + T + dividerX - T / 2) / 2,
+    capY = T + 1 + 9,
+    capZ = 3;
+  block(capture, "Capture device body", 44, 18, 90, capX, capY, capZ, black);
+  block(capture, "Capture label strip", 30, 0.6, 20, capX, capY + 9.3, capZ + 10, mat("#3e7ed4", 0.5));
+  const capRear = capZ - 45,
+    capFront = capZ + 45;
+
+  // Cables. Colours match the previous design: blue video, teal card reader, orange power.
+  const routes = {
+    video: group(root, "Video route - ultrasound HDMI to capture, capture USB to PC"),
+    reader: group(root, "Card reader USB route"),
+    power: group(root, "Power route - adapter DC to PC"),
+    network: group(root, "Network route - wall jack to PC LAN"),
+  };
+  const VIDEO = "#3e7ed4",
+    READER = "#22988b",
+    POWER = "#cc8b32",
+    NETWORK = "#8a5ad6";
+  const holeY = H / 2;
+  // Each route has the part inside/at the box plus a short "lead" outside it. The lead is
+  // hidden in the ultrasound scene, where site-view.js draws the full cable to the machine.
+  const lead = (m) => ((m.userData.lead = true), m);
+  // Capture faces USB to the rear and HDMI IN to the front (user's prototype):
+  // PC rear USB -> rear round hole -> capture USB; ultrasound HDMI -> front door hole -> capture HDMI IN.
+  const [u2x, u2y] = portSpots.usb2;
+  block(routes.video, "Capture USB plug", 10, 5, 7, capX, capY, capRear - 3.5, mat(VIDEO, 0.5));
+  block(routes.video, "Capture USB plug at PC rear", 12, 5, 8, u2x, u2y, rear - 4, mat(VIDEO, 0.5));
+  cable(routes.video, "USB - capture through rear hole to PC rear USB", [
+    [capX, capY, capRear - 7],
+    [capX + 2, capY + 6, capRear - 14],
+    [holeX - 2, holeY - 6, -62],
+    [holeX, holeY, -68.5],
+    [holeX, holeY, -76],
+    [holeX + 14, holeY - 6, -88],
+    [(holeX + u2x) / 2, u2y, -94],
+    [u2x, u2y, rear - 16],
+    [u2x, u2y, rear - 8],
+  ], 2, VIDEO);
+  block(routes.video, "HDMI plug at capture input", 15, 7, 9, capX, capY, capFront + 4.5, mat(VIDEO, 0.5));
+  cable(routes.video, "HDMI - capture input to front door hole", [
+    [capX, capY, capFront + 9],
+    [capX + 2, capY + 6, capFront + 13],
+    [holeX - 2, holeY - 5, Z1 - 7],
+    [holeX, holeY, Z1 - 1.5],
+    [holeX, holeY, Z1 + 6],
+  ], 3, VIDEO);
+  lead(cable(routes.video, "HDMI lead from ultrasound", [[holeX, holeY, Z1 + 5], [holeX, holeY, Z1 + 40], [holeX - 10, holeY - 6, Z1 + 80]], 3, VIDEO));
+  // Card reader USB -> rear opening -> PC rear USB.
+  const [u1x, u1y] = portSpots.usb1;
+  block(routes.reader, "Reader USB plug at PC rear", 12, 5, 8, u1x, u1y, rear - 4, mat(READER, 0.5));
+  lead(cable(routes.reader, "USB lead from card reader", [[u1x + 10, u1y - 10, -150], [u1x + 3, u1y, -105], [u1x, u1y, rear - 7]], 2.2, READER));
+  // Adapter DC -> PC DC in.
+  const [dcx, dcy] = portSpots.dc;
+  const dcPlug = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 10, 16), mat(POWER, 0.5));
+  dcPlug.name = "DC plug at PC rear";
+  dcPlug.rotation.x = Math.PI / 2;
+  dcPlug.position.set(dcx, dcy, rear - 5);
+  routes.power.add(dcPlug);
+  lead(cable(routes.power, "DC lead from adapter", [[dcx + 6, dcy - 20, -150], [dcx + 2, dcy, -105], [dcx, dcy, rear - 9]], 2.2, POWER));
+  // Network: wall jack -> PC rear LAN 1.
+  const [lx, ly] = portSpots.lan1;
+  block(routes.network, "Network plug at PC rear", 12, 10, 12, lx, ly, rear - 6, mat(NETWORK, 0.5));
+  lead(cable(routes.network, "Network lead from wall jack", [[lx - 4, ly - 14, -150], [lx - 1, ly, -105], [lx, ly, rear - 12]], 2.4, NETWORK));
+  // Where the external cables meet the box (box-local mm), used by site-view.js.
+  const anchors = {
+    hdmi: [holeX, holeY, Z1 + 5],
+    reader: [u1x, u1y, rear - 7],
+    dc: [dcx, dcy, rear - 9],
+    network: [lx, ly, rear - 12],
+  };
+  const spots = { ...portSpots, hole: [holeX, holeY, Z0], frontHole: [holeX, holeY, Z1], capture: [capX, capY + 9, capZ] };
+
+  // Dimension arrows for the overview.
+  const dims = group(root, "Dimension guides - not part of the box");
+  arrow(dims, [X0, 0, Z1 + 22], [X1, 0, Z1 + 22]);
+  arrow(dims, [X1 + 22, 0, Z0], [X1 + 22, 0, Z1]);
+  arrow(dims, [X0 - 16, 0, Z1], [X0 - 16, H, Z1]);
+  dims.visible = false;
+
+  const boards = { A: top, B: bottom, C: left, D: right, E: door, F: holeBoard, G: divider };
+  let routeFilter = "all",
+    showCables = true;
+  function applyRoutes() {
+    for (const [k, g] of Object.entries(routes)) g.visible = showCables && (routeFilter === "all" || routeFilter === k);
+  }
+  function setRoute(r) {
+    routeFilter = r;
+    applyRoutes();
+  }
+  // See-through cardboard for the wiring view.
+  const boxMaterials = [kraft, kraftInner, tape];
+  function setXray(on) {
+    for (const m of boxMaterials) {
+      m.transparent = on;
+      m.opacity = on ? 0.28 : 1;
+      m.depthWrite = !on;
+      m.needsUpdate = true;
     }
   }
+  let explodeValue = 0,
+    doorAngle = 0;
   function setExplode(v) {
     explodeValue = v;
-    lid.position.y = v * 130;
-    bottom.position.y = -v * 65;
-    left.position.x = -v * 135;
-    right.position.x = v * 135;
-    rear.position.z = -v * 135;
-    front.position.z = v * 160;
-    mounting.visible = true;
-    fixtureParts.G.position.set(v*170,v*90,0);
-    fixtureParts.H.position.set(v*170,-v*65,v*45);
-    fixtureParts.I.position.set(v*240,-v*65,v*45);
+    top.position.y = v * 90;
+    bottom.position.y = -v * 45;
+    left.position.x = -v * 95;
+    right.position.x = v * 95;
+    doorPivot.position.z = Z1 + v * 110;
+    holeBoard.position.z = -v * 95;
+    divider.position.set(v * 30, v * 50, -v * 190);
     equipment.visible = v === 0;
-    reader.visible = v === 0;
-    link.visible = v === 0;
+    showCables = v === 0;
+    applyRoutes();
   }
-  const boards = { A: lid, B: bottom, C: left, D: right, E: rear, F: front, ...fixtureParts };
+  function setDoor(degrees) {
+    doorAngle = Math.min(cardboard.doorMaxDegrees, Math.max(0, degrees));
+    doorPivot.rotation.y = -THREE.MathUtils.degToRad(doorAngle);
+  }
   function selectBoard(id) {
     Object.entries(boards).forEach(([key, g]) =>
       g.traverse((o) => {
         if (!o.isMesh || !o.material?.isMeshStandardMaterial) return;
-        if (!o.userData.originalMaterial)
-          o.userData.originalMaterial = o.material;
+        if (!o.userData.originalMaterial) o.userData.originalMaterial = o.material;
         if (o.material !== o.userData.originalMaterial) o.material.dispose();
         o.material = o.userData.originalMaterial;
         if (key === id) {
           o.material = o.material.clone();
           o.material.emissive.set("#7a2cb0");
-          o.material.emissiveIntensity = 0.22;
+          o.material.emissiveIntensity = 0.3;
         }
       }),
     );
   }
-  function setDoor(degrees) {
-    doorAngle = degrees;
-    doorPivot.rotation.z = THREE.MathUtils.degToRad(Math.min(95, Math.max(0, degrees)));
+  function setDimensions(visible) {
+    dims.visible = visible;
   }
-  function setState(v) {
-    state = v;
-    card.visible = v === "record";
-  }
-  function layout(withCart = false) {
-    mounted = withCart;
-    main.position.set(
-      withCart ? installation.box[0] : 0,
-      withCart ? installation.box[1] : 0,
-      withCart ? installation.box[2] : 0,
-    );
-    main.rotation.y=withCart?installation.rotationY:0;
-    reader.position.set(
-      withCart ? installation.reader[0] : 240,
-      withCart ? installation.reader[1] : 0,
-      withCart ? installation.reader[2] : 165,
-    );
-    drawLink();
-  }
-  setState("ready");
-  layout();
+  setExplode(0);
+  setDoor(0);
   return {
-    boards,
-    selectBoard,
-    root: products,
+    root,
     main,
-    reader,
-    card,
-    lid,
-    front,
+    boards,
+    door,
     doorPivot,
+    holeBoard,
+    divider,
+    pc,
+    equipment,
+    dims,
     capture,
-    link,
+    routes,
+    anchors,
+    spots,
+    setRoute,
+    setXray,
     setExplode,
     setDoor,
-    setState,
-    layout,
+    selectBoard,
+    setDimensions,
     getExplode: () => explodeValue,
     getDoor: () => doorAngle,
-    getState: () => state,
   };
 }
-
-export function buildCart() { return buildUltrasoundCart(); }

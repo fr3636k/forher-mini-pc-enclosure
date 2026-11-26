@@ -1,10 +1,12 @@
 {
   "name": "forher-ultrasound-enclosure-3d",
-  "version": "14.0.0",
+  "version": "15.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "node serve.mjs",
-    "check": "node --check dist/app.js && node --check dist/model.js && node --check dist/boards.js && node --check dist/size-view.js && node --check dist/equipment-view.js && node --check dist/cart-view.js && node --check serve.mjs"
+    "check": "node --check dist/app.js && node --check dist/model.js && node --check dist/site-view.js && node --check dist/cart-view.js && node --check dist/boards.js && node --check serve.mjs && node --check scripts/export-cardboard-model.mjs && node --check scripts/build-cardboard-drawings.mjs",
+    "build:model": "node scripts/export-cardboard-model.mjs",
+    "build:drawings": "node scripts/build-cardboard-drawings.mjs"
   }
 }

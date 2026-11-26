@@ -1,16 +1,56 @@
 # 豐禾｜超音波錄影盒 3D 設計提案
 
-目前支撐尺寸以「V14 目前支撐尺寸」為準；舊版變更紀錄僅供回溯。
+目前以「V15 紙箱原型」為準；V14 以前的木盒紀錄僅供回溯。
 
-目前版本：**V14.0**
+目前版本：**V15.0（紙箱原型）**
 
 公開展示：[https://forher-ultrasound-enclosure-3d.cloudybun6.chatgpt.site](https://forher-ultrasound-enclosure-3d.cloudybun6.chatgpt.site)
 
 公開原始碼：[fr3636k/forher-mini-pc-enclosure](https://github.com/fr3636k/forher-mini-pc-enclosure)
 
-這是一個在瀏覽器中展示超音波錄影盒設計的靜態網站。使用者可以旋轉及縮放 3D 模型、切換展示視角、開關左掀上蓋、查看六片板件爆炸圖，並下載設計圖與 GLB 模型。
+這是一個在瀏覽器中展示超音波錄影盒設計的靜態網站。使用者可以旋轉及縮放 3D 模型、切換展示視角、開關前側門、查看七片紙板拆解圖，並下載設計圖與 GLB 模型。
 
 網站只負責設計展示，不會操作診間設備、錄影、讀取健保卡或處理病患資料。
+
+## V15 紙箱原型（目前版本）
+
+老師要求先以紙箱做出等大實體，再說明尺寸。網站與 3D 模型已依紙箱實物（照片兩張與影片一段）改為紙箱原型；V14 木盒、掛鉤與支撐臂已退役，可從 git 提交 `0a7d65f` 回溯。超音波機外形（`dist/cart-view.js`）沿用前版，紙箱放在機器左側原本的位置。
+
+| 項目 | 尺寸 | 來源 |
+| --- | --- | --- |
+| 外觀 | 長19 × 深14 × 高7 cm | 實物 |
+| F 圓洞板 | 8 × 7 cm，背面左端 | 實物 |
+| G 隔板 | 8 × 7 cm，從背面往前立 8 cm | 實物 |
+| 圓洞 | 直徑約 1.8 cm，置於圓洞板中央 | 照片估計 |
+| 隔板位置 | 距左端約 5.5 cm，隔出左側小格 | 照片估計 |
+| 前側門 | 19 × 7 cm 整片，沿左端折線向外打開 | 影片 |
+| 前側門圓孔 | 與背面圓洞對齊（距左約 4 cm、Ø約 1.8 cm） | 照片 |
+| 背面開口 | 約 11 × 7 cm，主機接頭外露 | 照片 |
+| 主機 | 以 124 × 124 × 53.7 mm 為參考 | 沿用前版 |
+| 擷取器 | 44 × 90 × 18 mm，放左格 | 沿用前版尺寸 |
+
+紙板共 7 片（A 上、B 底、C 左、D 右、E 前側門、F 圓洞板、G 隔板），3D 中紙板厚度以 3 mm 示意。網站四個視角：放置與連線（預設，先讓人看到紙箱放在超音波機左側）、外觀尺寸、背面孔位、紙板拆解。網址可加 `#wiring`、`#overview`、`#back`、`#inside`，或 `#wiring/video`、`#wiring/reader`、`#wiring/power`、`#wiring/network` 直接開啟。3D 中點一下門即可開關。
+
+接線方式：
+
+| 線路 | 走法 |
+| --- | --- |
+| 影像（藍） | 超音波機 HDMI 輸出 → 繞到紙箱前面 → 前側門圓孔 → 左格擷取器 HDMI IN；擷取器 USB → 背面圓洞 → 主機背面 USB |
+| 讀卡（青） | 超音波機上方（操作台左前角）的 USB 讀卡機 → 往後沿操作台 → 背面開口 → 主機背面 USB |
+| 電源（橙） | 插座 → 盒外變壓器 → 背面開口 → 主機背面 DC（從背面看在開口右邊，靠圓洞板） |
+| 網路（紫） | 牆上網路孔 → 背面開口 → 主機背面網路孔 |
+
+主機背面 HDMI／DP 是輸出，不接超音波影像；另一個網路孔備用。前側門上有一個圓孔，與背面圓洞前後對齊；擷取器 USB 端朝後、HDMI 端朝前。
+
+待確認：HDMI 接頭約 2 × 1 cm，照片估計的 Ø1.8 cm 前孔可能穿不過；紙箱在機器旁的固定方式未定。
+
+尺寸修改集中在 `dist/model.js` 的 `cardboard` 常數；改完執行：
+
+```powershell
+npm run build:model      # 檢查尺寸、擷取器與線材淨空，輸出含超音波機的 dist/models/forher-recorder-v15-cardboard.glb
+npm run build:drawings   # 重產紙板卡片、part-a～g.svg、boards.svg 與 PDF（需 Google Chrome）
+npm run check
+```
 
 ## 技術架構
 
@@ -23,7 +63,7 @@
       ├─ dist/app.js                   場景、相機、渲染與互動控制
       │   ├─ Three.js                  WebGL 3D 渲染
       │   ├─ OrbitControls             旋轉、縮放與鏡頭控制
-      │   └─ dist/model.js             程序化建立木盒與設備模型
+      │   └─ dist/model.js             程序化建立紙箱與主機模型
       ├─ dist/boards.js                板件卡片與 3D 模型連動
       ├─ dist/boards.svg               板件平面圖向量來源
       ├─ dist/豐禾超音波錄影盒-板件設計圖.pdf  網站下載用設計圖
@@ -36,7 +76,7 @@
 
 1. 瀏覽器載入 `index.html`、CSS 與 JavaScript ES Modules。
 2. `index.html` 的 import map 將套件名稱 `three` 對應到本機的 `vendor/three.module.js`。
-3. `model.js` 以毫米為單位，程序化建立木盒、板件、支架、讀卡機、超音波機與線材。
+3. `model.js` 以毫米為單位，程序化建立紙箱七片紙板與參考主機。
 4. `app.js` 建立 Three.js 場景、相機、燈光與渲染器，並連接視角切換、上掀蓋、爆炸圖和標籤等操作。
 5. `boards.js` 使用 `window.recorderDesign` 公開介面，把板件卡片的選擇同步到 3D 模型。
 6. 下載按鈕直接提供預先匯出的 GLB，避免在訪客裝置上重新產生大型模型。
@@ -117,14 +157,14 @@ npm run dev
 npm run check
 ```
 
-此指令會檢查 `dist/app.js`、`dist/model.js`、`dist/boards.js`、`dist/size-view.js` 與 `serve.mjs` 的 JavaScript 語法。
+此指令會檢查 `dist/app.js`、`dist/model.js`、`dist/boards.js`、`serve.mjs` 與 `scripts/` 內產生腳本的 JavaScript 語法。
 
 ## 核心模組
 
 ### `dist/model.js`
 
 - 所有幾何尺寸以 **毫米** 表示。
-- `buildProducts()` 建立木盒、六片板件、讀卡機與相關零件。
+- `buildProducts()` 建立紙箱七片紙板（A–G）與參考主機；尺寸集中在 `cardboard` 常數。
 - `buildCart()` 建立超音波機與推車情境模型。
 - 模型物件提供開門、爆炸、板件選取與配置切換等狀態方法。
 - GLB 匯出時將根節點縮放為 `0.001`，把毫米轉換成公尺。
@@ -150,12 +190,12 @@ npm run check
 | --- | --- |
 | 標題、說明文字、頁面結構 | `dist/index.html` |
 | 顏色、字體、間距、手機版面 | `dist/style.css` |
-| 木盒尺寸、孔位、支架、設備與線材 | `dist/model.js` |
+| 紙箱尺寸、圓洞、隔板與主機位置 | `dist/model.js` |
 | 視角、相機位置、前門、爆炸圖與下載功能 | `dist/app.js` |
 | 板件卡片點擊後的行為 | `dist/boards.js` |
 | 板件平面圖向量來源 | `dist/boards.svg` |
 | 網站下載的 PDF 設計圖 | `dist/豐禾超音波錄影盒-板件設計圖.pdf` |
-| 可下載的正式 3D 模型 | `dist/models/forher-recorder-v4-1-left.glb` |
+| 可下載的正式 3D 模型 | `dist/models/forher-recorder-v15-cardboard.glb` |
 | 本機伺服器行為 | `serve.mjs` |
 | 正式發布目錄 | `.openai/hosting.json`、`netlify.toml` |
 
@@ -243,7 +283,7 @@ GitHub 公開儲存庫與後續提交方式：[GitHub 使用說明](GitHub使用
 
 
 
-## 尺寸與確認範圍（現行）
+## 尺寸與確認範圍（V14 木盒，僅供回溯）
 
 H支撐臂：長150 × 側向厚10 × 高30 mm，固定段50、突出段100，共1件，無端墊塊。尺寸與固定方式待實物確認。
 
@@ -259,7 +299,7 @@ I末端軟墊：2件，各厚6 × 高30 × 前後寬18 mm。軟墊直接貼在�
 V12版面：內容最大寬1120px，桌面3D高470px、手機360px。滾輪只捲動網頁，模型用＋／−按鈕縮放；桌面拖曳旋轉不變。觸控預設pan-y且停用OrbitControls單指動作，需按「觸控旋轉」才操作模型；「返回滑頁」、重設或切換視角會恢復滑頁。第三方OrbitControls原檔未修改。
 
 
-## V14 目前支撐尺寸
+## V14 支撐尺寸（舊版木盒，僅供回溯）
 
 支撐臂1件：長150 × 厚10 × 高30 mm，固定段50、突出段100。取消20 mm端墊塊；兩塊6厚 × 30高 × 18寬的軟墊直接貼在支撐臂前端。H項僅含支撐臂，I項仍為兩塊軟墊。
 
